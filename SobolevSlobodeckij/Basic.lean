@@ -10,6 +10,8 @@ public import SobolevSlobodeckij.TestFunction
 public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import Mathlib.Analysis.Calculus.LineDeriv.IntegrationByParts
 public import Mathlib.Analysis.Normed.Lp.PiLp
+public import Mathlib.Data.Fin.VecNotation
+public import Mathlib.MeasureTheory.Function.LpSeminorm.Count
 
 /-!
 # Attempts for Sobolev Space definitions
@@ -39,48 +41,6 @@ We can always restrict the measure to some open set, and then we get the Sobolev
 
 section move
 
-section Basic
-
-@[simp]
-lemma Fin.cons_vecEmpty {α : Type*} (x : α) : Fin.cons x ![] = ![x] := by rfl
-
-@[simp]
-lemma Fin.snoc_vecEmpty {α : Type*} (x : α) : Fin.snoc ![] x = ![x] := List.ofFn_inj.mp rfl
-
-lemma Finset.fin_univ_image {n : ℕ} :
-    (Finset.univ (α := Fin n)).image Fin.val = Finset.range n := by
-  ext
-  simp [Fin.exists_iff]
-
-@[simp]
-lemma ENNReal.rpow_rpow_inv_iff {x : ℝ≥0∞} {y : ℝ} : (x ^ y) ^ y⁻¹ = x ↔ y ≠ 0 ∨ x = 1 := by
-  constructor
-  · rw [or_iff_not_imp_left, ne_eq, not_not]
-    rintro h rfl
-    simpa using h.symm
-  · rintro (h|rfl)
-    · apply ENNReal.rpow_rpow_inv h
-    simp
-
-end Basic
-
-section CLM
-
-variable {𝕜 G G' : Type*} [NontriviallyNormedField 𝕜] [NormedAddCommGroup G]
-  [NormedSpace 𝕜 G] [NormedAddCommGroup G'] [NormedSpace 𝕜 G'] (x : G') in
-@[simp]
-theorem continuousMultilinearCurryFin0_symm_apply' (x : G') :
-    (continuousMultilinearCurryFin0 𝕜 G G').symm x = ContinuousMultilinearMap.uncurry0 𝕜 G x :=
-  rfl
-
-end CLM
-
-section Taylor
-
--- todo: protect HasFTaylorSeriesUpTo.fderiv
-
-end Taylor
-
 -- unused, maybe not worth PRing
 @[to_additive]
 lemma ContinuousOn.exists_bound_of_mulTSupport_inter_subset
@@ -93,89 +53,6 @@ lemma ContinuousOn.exists_bound_of_mulTSupport_inter_subset
   by_cases h2x : x ∈ mulTSupport f
   · exact (hC x (subset_closure ⟨h2x, hx⟩)).trans <| le_max_left _ _
   · simp [image_eq_one_of_notMem_mulTSupport h2x]
-
-
-namespace MeasureTheory
-
-section
-attribute [gcongr] ae_mono -- TODO: is this upstreamed also?
-
--- TODO: is this upstreamed also?
-instance [hμ : IsLocallyFiniteMeasure μ] : IsLocallyFiniteMeasure (μ.restrict Ω) where
-  finiteAtNhds x := by
-    obtain ⟨s, hs, hmus⟩ := hμ.finiteAtNhds x
-    exact ⟨s, hs, lt_of_le_of_lt (Measure.restrict_apply_le Ω s) hmus⟩
-
-
-end
-
-section count
-
-attribute [gcongr] encard_le_encard
-
-@[gcongr] alias ⟨_, notNeededAfterBump?⟩ := ENat.toENNReal_le
-
-variable {ι α : Type*} [MeasurableSpace ι] [MeasurableSingletonClass ι]
-  [TopologicalSpace α] [ContinuousENorm α] {f : ι → α} {p : ℝ≥0∞} {i : ι}
-
-@[simp]
-lemma eLpNorm_dirac (hp : p ≠ 0) :
-    eLpNorm f p (dirac i) = ‖f i‖ₑ := by
-  simp_rw [eLpNorm, if_neg hp]
-  split_ifs
-  · simp [eLpNormEssSup, essSup, limsup, limsSup, Ici_def]
-  · simp [eLpNorm', ENNReal.toReal_eq_zero_iff, *]
-
-lemma enorm_le_eLpNorm_count (f : ι → α) (i : ι) (hp : p ≠ 0) :
-    ‖f i‖ₑ ≤ eLpNorm f p count := by
-  calc
-    ‖f i‖ₑ = eLpNorm f p (dirac i) := by rw [eLpNorm_dirac hp]
-      _ = eLpNorm f p (count.restrict {i}) := by simp
-      _ ≤ eLpNorm f p count := eLpNorm_restrict_le ..
-
-lemma eLpNorm_count_lt_top_of_lt [Finite ι] (h : ∀ i, ‖f i‖ₑ < ∞) :
-    eLpNorm f p .count < ∞ := by
-  letI _ := Fintype.ofFinite ι
-  simp_rw [eLpNorm]
-  split_ifs with h2 h3
-  · exact ENNReal.zero_lt_top
-  · refine (essSup_le_of_ae_le (Finset.univ.sup (‖f ·‖ₑ)) ?_).trans_lt ?_
-    · filter_upwards with x
-      exact Finset.le_sup (f := (‖f ·‖ₑ)) (Finset.mem_univ _)
-    · simp_rw [Finset.sup_lt_iff ENNReal.zero_lt_top, h, implies_true]
-  · refine (ENNReal.rpow_lt_top_iff_of_pos ?_).mpr ?_
-    · rw [one_div, inv_pos]
-      exact ENNReal.toReal_pos h2 h3
-    · simp_rw [lintegral_count, tsum_eq_sum (s := Finset.univ) (by simp), ENNReal.sum_lt_top,
-        Finset.mem_univ, forall_const, ENNReal.rpow_lt_top_iff_of_pos (ENNReal.toReal_pos h2 h3), h,
-        implies_true]
-
-lemma eLpNorm_count_lt_top [Finite ι] (hp : p ≠ 0) :
-    eLpNorm f p .count < ∞ ↔ ∀ i, ‖f i‖ₑ < ∞ :=
-  ⟨fun h i ↦ (enorm_le_eLpNorm_count f i hp).trans_lt h, eLpNorm_count_lt_top_of_lt⟩
-
-end count
-
-end MeasureTheory
-
--- everything above is PRd. 1 new file to be imported
-
-section TestFunction
-
-attribute [fun_prop] TestFunction.contDiff
-
-/-- A lemma that is useful for fun_prop -/
-@[fun_prop]
-lemma TestFunction.contDiff_one {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {Ω : Opens E}
-    [NormedAddCommGroup F] [NormedSpace ℝ F] (φ : 𝓓(Ω, F)) : ContDiff ℝ 1 φ :=
-  φ.contDiff.of_le (mod_cast le_top)
-
-omit [MeasurableSpace E] in
-@[simp]
-lemma TestFunction.eq_zero (f : 𝓓^{n}(Ω, F)) {x : E} (hx : x ∉ Ω) : f x = 0 :=
-  image_eq_zero_of_notMem_tsupport <| mt (f.tsupport_subset ·) hx
-
-end TestFunction
 
 namespace MeasureTheory
 

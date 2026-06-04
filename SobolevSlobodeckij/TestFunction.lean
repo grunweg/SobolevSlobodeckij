@@ -34,4 +34,16 @@ theorem differentiable_withOrder (f : 𝓓^{n}(Ω, F)) (hn : 1 ≤ n) : Differen
 theorem differentiable (f : 𝓓(Ω, F)) : Differentiable ℝ f :=
   f.contDiff.differentiable (by decide)
 
+attribute [fun_prop] TestFunction.contDiff
+
+/-- A lemma that is useful for fun_prop -/
+@[fun_prop]
+lemma contDiff_one {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {Ω : Opens E}
+    [NormedAddCommGroup F] [NormedSpace ℝ F] (φ : 𝓓(Ω, F)) : ContDiff ℝ 1 φ :=
+  φ.contDiff.of_le (mod_cast le_top)
+
+@[simp]
+lemma eq_zero (f : 𝓓^{n}(Ω, F)) {x : E} (hx : x ∉ Ω) : f x = 0 :=
+  image_eq_zero_of_notMem_tsupport <| mt (f.tsupport_subset ·) hx
+
 end TestFunction
