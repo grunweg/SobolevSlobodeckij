@@ -1,1 +1,3 @@
 import SobolevSlobodeckij.Basic
+import SobolevSlobodeckij.Distribution
+import SobolevSlobodeckij.TestFunction

@@ -5,12 +5,11 @@ Authors: Filippo A. E. Nuccio, Michael Rothgang, Floris van Doorn
 -/
 module
 
-public import Mathlib.Analysis.Distribution.Distribution
+public import SobolevSlobodeckij.Distribution
+public import SobolevSlobodeckij.TestFunction
 public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import Mathlib.Analysis.Calculus.LineDeriv.IntegrationByParts
 public import Mathlib.Analysis.Normed.Lp.PiLp
--- public import Mathlib.MeasureTheory.Function.LpSeminorm.Count
-
 
 /-!
 # Attempts for Sobolev Space definitions
