@@ -82,6 +82,11 @@ lemma MemLp.comap_val {f : α → ε} (hf : MemLp f p (μ.restrict s)) (hs : Mea
     MemLp (f · : s → ε) p (μ.comap Subtype.val) := by
   simp_rw [memLp_comap_val_iff hf.1 hs, hf]
 
+omit [NormedAddCommGroup E] [NormedSpace ℝ E] [BorelSpace E] in
+theorem _root_.MeasureTheory.MemLp.toLp_smul {μ : Measure E} {f : E → F} (hf : MemLp f p μ) :
+    (hf.const_smul c).toLp (c • f) = c • hf.toLp f :=
+  rfl
+
 end MeasureTheory
 
 end move
@@ -169,11 +174,11 @@ lemma weakDeriv_of_not_locallyIntegrableOn (hf : ¬LocallyIntegrableOn f Ω μ) 
 
 lemma weakDeriv_apply {f : E → F} (hf : LocallyIntegrableOn f Ω μ) (φ : 𝓓(Ω, ℝ)) (x : E) :
     weakDeriv f Ω μ φ x = ∫ (y : E), -(fderiv ℝ φ y) x • f y ∂μ := by
-  sorry /- proof was:
-  simp only [weakDeriv, Distribution.fderivCLM]
-  dsimp
-  simp [ofFun_apply hf, TestFunction.lineDerivCLM, TestFunction.fderivCLM]
-  congr -/
+  simp only [weakDeriv]
+  -- TODO: want this to be `dsimp`; certainly want a lemma `Distribution.fderivCLM_apply`
+  change (fun v ↦ ((Distribution.lineDerivCLM v) (ofFun Ω f μ)) φ) x = _
+  simp [Distribution.lineDerivCLM_apply, hf, integral_neg,
+    φ.differentiable.differentiableAt.lineDeriv_eq_fderiv]
 
 @[simp]
 lemma weakDeriv_add (hf : LocallyIntegrableOn f Ω μ) (hf' : LocallyIntegrableOn f' Ω μ) :
@@ -267,7 +272,12 @@ nonrec lemma unique_right (h : HasWeakDeriv f g Ω μ) (h' : HasWeakDeriv f' g' 
   exact h.2.unique_right h'.2
 
 lemma mono_set (hf : HasWeakDeriv f g Ω μ) (h : U ≤ Ω) : HasWeakDeriv f g U μ :=
-  ⟨hf.locallyIntegrableOn.mono_set h, hf.locallyIntegrableOn_right.mono_set h, sorry⟩
+  ⟨hf.locallyIntegrableOn.mono_set h, hf.locallyIntegrableOn_right.mono_set h, by
+    ext φ y
+    rw [weakDeriv_apply]; swap; · exact hf.locallyIntegrableOn.mono_set h
+    simp only [ofFun_apply (hf.locallyIntegrableOn_right.mono_set h)]
+    -- should be an API lemma now!
+    sorry⟩
 
 lemma continuousLinearMap_comp (h : HasWeakDeriv f g Ω μ) (L : F →L[ℝ] F') :
     HasWeakDeriv (L ∘ f) (ContinuousLinearMap.compL ℝ E F F' L ∘ g) Ω μ := by
@@ -493,7 +503,7 @@ lemma _root_.HasFTaylorSeriesUpTo.hasWTaylorSeriesUpTo [μ.IsAddHaarMeasure] (f 
   memLp m hm := by
     apply (hf.cont m (mod_cast hm)).memLp_of_hasCompactSupport
     apply f.hasCompactSupport.mono'
-    exact (subset_tsupport _).trans (hf.tsupport_subset (by sorry /- use hm -/))
+    exact (subset_tsupport _).trans (hf.tsupport_subset (by norm_cast))
 
 -- -- TODO: add doc-string!
 -- def shrink_measure (hf : HasWTaylorSeriesUpTo f g k p Ω μ) {ν : Measure E}
@@ -871,8 +881,9 @@ lemma sobolevNorm_zero_order (h : MemLp f p (μ.restrict Ω)) (hp : p ≠ 0) :
     sobolevNorm f 0 p Ω μ = eLpNorm f p (μ.restrict Ω) := by
   obtain ⟨g, hg⟩ := memSobolev_zero_order.mpr h
   simp_rw [hg.sobolevNorm_eq, sobolevNormAux, Subsingleton.count_eq_dirac (0 : Fin 1)]
-  simp [hp] --, hg.eLpNorm_zero]
-  sorry
+  simp [hp]
+  -- TODO: used to be part of the simp, diagnose and fix the defeq abuse!
+  erw [hg.eLpNorm_zero]
 
 theorem sobolevNorm_eq_zero_iff (hf : AEStronglyMeasurable f μ) (hp : p ≠ 0) :
     sobolevNorm f k p Ω μ = 0 ↔ f =ᵐ[μ.restrict Ω] 0 := by
@@ -1191,12 +1202,6 @@ def compactlySupportedSobolev [hp : Fact (1 ≤ p)] [IsAddHaarMeasure μ] :
     AddSubgroup (Sobolev k p Ω F μ) :=
   (TestFunction.toSobolev k p Ω F μ).toAddMonoidHom.range.topologicalClosure
 
--- move
-theorem _root_.MeasureTheory.MemLp.toLp_smul {f : E → F} (hf : MemLp f p μ) :
-    (hf.const_smul c).toLp (c • f) = c • hf.toLp f :=
-  rfl
-
-
 /-- The `l`-th Fréchet derivative as a continuous linear map `W^{k, p}(Ω, F) → L^p(Ω, L(Eⁿ, F))`
 for `l ≤ k`. -/
 protected def fderiv {k : ℕ} (p : ℝ≥0∞) (Ω : Opens E) [hp : Fact (1 ≤ p)]
@@ -1217,8 +1222,8 @@ protected def fderiv {k : ℕ} (p : ℝ≥0∞) (Ω : Opens E) [hp : Fact (1 ≤
       bound := by
         refine ⟨1, by positivity, fun f ↦ ?_⟩
         simp_rw [one_mul, ← enorm_le_iff_norm_le, Lp.enorm_toLp]
-        sorry /- proof was: , Sobolev.enorm_def,
-          eLpNorm_iteratedWDeriv_le_sobolevNorm hl] -/ }
+        erw [Sobolev.enorm_def] -- was: part of the `simp_rw` above
+        simp_rw [eLpNorm_iteratedWDeriv_le_sobolevNorm hl] }
 
 /-- The inclusion `W^{k, p}(Ω, F) → L^p(Ω, F)` as a continuous linear map. -/
 protected def toLp (p : ℝ≥0∞) (Ω : Opens E) [hp : Fact (1 ≤ p)]
